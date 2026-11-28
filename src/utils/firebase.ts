@@ -6,7 +6,7 @@ import { connectStorageEmulator, getStorage } from 'firebase/storage';
 import { awesomeLogStyle } from './awesomeLogStyle';
 
 type CONFIGS = 'development' | 'production';
-export const devSettings: CONFIGS = import.meta.env.VITE_NODE_ENV === 'production' ? 'production' : 'development';
+export const devSettings: CONFIGS = import.meta.env.DEV && import.meta.env.VITE_NODE_ENV !== 'production' ? 'development' : 'production';
 ///////////////////////////////////////
 //LOCAL VARIABLE FOR URL TO CLOUD FUNCTION REQUEST
 let beginingOfCloudFunctionRequestUrl = '';
