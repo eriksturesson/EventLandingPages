@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
 
 const project = 'demo-eventlandingpages-ci';
 const database = 'http://127.0.0.1:9000';
@@ -26,6 +27,13 @@ async function db(path, method = 'GET', data, token) {
 }
 
 test('public event reads, tenant-scoped writes and trusted provisioning', async () => {
+   // Explicitly load the checked-in rules into this exact disposable namespace.
+   // Some CLI versions start the default-rtdb namespace rather than this one.
+   const rules = JSON.parse(readFileSync(new URL('../database.rules.json', import.meta.url), 'utf8'));
+   const config = JSON.parse(readFileSync(new URL('../firebase.json', import.meta.url), 'utf8'));
+   assert.equal(config.database.rules, 'database.rules.json');
+   const loaded = await db('.settings/rules', 'PUT', rules, 'owner');
+   assert.equal(loaded.status, 200, 'load exact repository rules into demo namespace');
    const editor = await user('editor');
    const outsider = await user('outsider');
    const inactive = await user('inactive');
@@ -42,8 +50,8 @@ test('public event reads, tenant-scoped writes and trusted provisioning', async 
    assert.equal((await db('', 'PUT', seed, 'owner')).status, 200);
    assert.equal((await db('websites/siteA')).status, 200);
    assert.equal((await db('websiteIds')).status, 200);
-   for (const token of [undefined, outsider.idToken, inactive.idToken]) {
-      assert.equal((await db('websites/siteA/title', 'PUT', 'changed', token)).status, 401);
+   for (const [label, token] of [['anonymous', undefined], ['outsider', outsider.idToken], ['inactive', inactive.idToken]]) {
+      assert.equal((await db('websites/siteA/title', 'PUT', 'changed', token)).status, 401, label);
    }
    assert.equal((await db('websites/siteA/title', 'PUT', 'editor change', editor.idToken)).status, 200);
    assert.equal((await db('websites/siteB/title', 'PUT', 'changed', editor.idToken)).status, 401);
