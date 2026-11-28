@@ -1,7 +1,7 @@
-import { BackendError, httpErrorFormatter, type BackendErrorOptions } from 'backend-error';
+import { BackendError, httpErrorFormatter } from 'backend-error';
 import type { Request, Response } from 'express';
 import { auth, db } from '../firebaseSettings';
-import { getAdminsAndInvitesService, getAdminsService } from '../services/getAdminsService';
+import { getAdminsAndInvitesService } from '../services/getAdminsService';
 
 export async function getAdminsController(req: Request, res: Response): Promise<any> {
    try {
@@ -14,18 +14,13 @@ export async function getAdminsController(req: Request, res: Response): Promise<
       const decodedToken = await auth.verifyIdToken(idToken);
 
       const uidFromToken = decodedToken.uid;
-      console.log('Decoded token uid:', decodedToken.uid);
-      if (decodedToken.email) console.log('Decoded token email:', decodedToken.email);
       const websiteID = req.headers['x-website-id'] as string;
 
       if (!websiteID || typeof websiteID !== 'string' || websiteID.trim() === '') {
          throw BackendError.BadRequest('websiteID is required in the x-website-id header.');
       }
 
-      console.log('Website ID:', websiteID);
-      console.log('User ID from token:', uidFromToken);
       const roleSnap = await db.ref(`admins/${websiteID}/${uidFromToken}/role`).get();
-      console.log('Role snapshot:', roleSnap.val());
 
       if (!roleSnap.exists()) {
          throw BackendError.Forbidden('User has no role on this website.');
@@ -36,11 +31,9 @@ export async function getAdminsController(req: Request, res: Response): Promise<
          throw BackendError.Forbidden('User does not have permission to view admins.');
       }
       const { admins, invites } = await getAdminsAndInvitesService(websiteID);
-      //const admins = await getAdminsService(websiteID);
       return res.status(200).json({ admins, invites });
    } catch (error) {
-      console.error('Error in getAdminsController:', error);
-      const err: BackendErrorOptions = httpErrorFormatter(error);
-      return res.status(err.code || 500).send(err.message || 'Internal Server Error');
+      const err = httpErrorFormatter(error, { trustNativeStatus: false });
+      return res.status(err.status).json(err.body);
    }
 }
