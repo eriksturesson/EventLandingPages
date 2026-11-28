@@ -14,6 +14,7 @@ interface DbContentContextType {
    setCustomPagesMetaData: React.Dispatch<React.SetStateAction<PageMetadata[]>>; // new!
    customPageMetaData: PageMetadata[]; // new!
    isLoading: boolean;
+   siteLookupFailed: boolean;
 }
 
 const DbContentContext = createContext<DbContentContextType | undefined>(undefined);
@@ -30,12 +31,18 @@ export const DbContentProvider = ({ children }: { children: React.ReactNode }) =
    const [customPageMetaData, setCustomPagesMetaData] = useState<PageMetadata[]>([]); // new!
    const [customPages, setCustomPages] = useState<Record<string, SectionContent[]>>({});
    const [isLoading, setIsLoading] = useState<boolean>(true);
+   const [siteLookupFailed, setSiteLookupFailed] = useState(false);
 
    // Website ID loader
    useEffect(() => {
       const init = async () => {
-         const id = await handleWebSiteID();
-         setWebsiteID(id);
+         try {
+            const id = await handleWebSiteID();
+            setWebsiteID(id);
+            if (!id) setSiteLookupFailed(true);
+         } catch {
+            setSiteLookupFailed(true);
+         }
       };
       init();
    }, []);
@@ -104,6 +111,7 @@ export const DbContentProvider = ({ children }: { children: React.ReactNode }) =
             setCustomPages,
             customPages,
             isLoading,
+            siteLookupFailed,
          }}
       >
          {children}
