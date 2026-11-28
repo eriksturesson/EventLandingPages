@@ -48,7 +48,7 @@ export async function inviteAdminController(req: Request, res: Response): Promis
 
       return res.status(200).json({ data: { inviteID, email, message: 'Admin invite created successfully.' } });
    } catch (error) {
-      const err = httpErrorFormatter(error);
+      const err = httpErrorFormatter(error, { trustNativeStatus: false });
       return res.status(err.status).json(err.body);
    }
 }
