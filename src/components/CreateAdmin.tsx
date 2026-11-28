@@ -1,5 +1,5 @@
 import { Alert, Box, Button, TextField, Typography } from '@mui/material';
-import { createUserWithEmailAndPassword, getAuth, signInWithEmailAndPassword } from 'firebase/auth';
+import { createUserWithEmailAndPassword, getAuth, sendEmailVerification, signInWithEmailAndPassword } from 'firebase/auth';
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useDbContent } from '../contexts/DBContentContext';
@@ -35,7 +35,13 @@ const CreateAdmin = () => {
       }
       try {
          let userCredential = await createUserOrSignIn(auth, email, password);
-         const idToken = await userCredential.user.getIdToken();
+         await userCredential.user.reload();
+         if (!userCredential.user.emailVerified) {
+            await sendEmailVerification(userCredential.user);
+            setMessage({ type: 'success', text: 'Verification email sent. Verify your address, then return here and submit again.' });
+            return;
+         }
+         const idToken = await userCredential.user.getIdToken(true);
 
          const response = await fetch(createAdminURL, {
             method: 'POST',
