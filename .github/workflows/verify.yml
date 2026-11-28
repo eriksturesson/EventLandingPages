@@ -24,7 +24,8 @@ jobs:
       - run: npm install --global npm@11
       - run: npm install --no-audit
       - run: npm run build
-      - run: npm audit --audit-level=high
+      - name: Audit frontend dependency graph (High/Critical gate)
+        run: npm audit --json --audit-level=high
   functions:
     runs-on: ubuntu-latest
     defaults:
