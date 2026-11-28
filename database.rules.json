@@ -4,7 +4,7 @@
          "$websiteID": {
             "$userId": {
                ".read": "auth != null && root.child('admins/' + $websiteID + '/' + auth.uid).exists()",
-               ".write": "auth != null && (root.child('admins/' + $websiteID + '/' + auth.uid + '/role').val() === 'admin' || root.child('admins/' + $websiteID + '/' + auth.uid + '/role').val() === 'superuser')"
+               ".write": false
             }
          }
       },
@@ -12,19 +12,19 @@
          "$websiteID": {
             "$inviteID": {
                ".read": "auth != null && root.child('admins/' + $websiteID + '/' + auth.uid).exists() && (root.child('admins/' + $websiteID + '/' + auth.uid + '/role').val() === 'admin' || root.child('admins/' + $websiteID + '/' + auth.uid + '/role').val() === 'content creator' || root.child('admins/' + $websiteID + '/' + auth.uid + '/role').val() === 'superuser')",
-               ".write": "auth != null && (root.child('admins/' + $websiteID + '/' + auth.uid + '/role').val() === 'admin' || root.child('admins/' + $websiteID + '/' + auth.uid + '/role').val() === 'superuser')"
+               ".write": false
             }
          }
       },
       "websites": {
          "$website_id": {
             ".read": true,
-            ".write": true
+            ".write": "auth != null && root.child('admins/' + $website_id + '/' + auth.uid + '/active').val() === true && (root.child('admins/' + $website_id + '/' + auth.uid + '/role').val() === 'admin' || root.child('admins/' + $website_id + '/' + auth.uid + '/role').val() === 'superuser' || root.child('admins/' + $website_id + '/' + auth.uid + '/role').val() === 'content creator')"
          }
       },
       "websiteIds": {
          ".read": true,
-         ".write": true
+         ".write": false
       }
    }
 }
