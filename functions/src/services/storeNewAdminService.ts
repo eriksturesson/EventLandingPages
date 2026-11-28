@@ -68,21 +68,26 @@ export async function storeNewAdminService({
 
    const result = await adminRef.transaction((existing: DBAdminUser | null) => {
       if (matches(invite, existing)) return existing;
-      if (existing !== null || invite.accepted || !unexpired(invite)) return undefined;
+      if (existing !== null) return undefined;
+      if (invite.accepted || !unexpired(invite)) return null;
       return newAdmin;
    });
-   if (!result.committed) {
+   if (!result.committed || !matches(invite, result.snapshot.val())) {
       throw BackendError.Conflict('An admin account already exists or the invitation expired.');
    }
 
    // A retry after an interrupted final write reaches this same operation.
    // Never mark a different claim as accepted.
    const finished = await invitedRef.transaction((current: ClaimableInvite | null) => {
-      if (!current || current.claimedByUserID !== userID || !validIdentity(current) ||
+      if (!current) return null;
+      if (current.claimedByUserID !== userID || !validIdentity(current) ||
           current.role !== invite.role) return undefined;
       return { ...current, accepted: true };
    });
-   if (!finished.committed) throw BackendError.Conflict('Invitation could not be finalized.');
+   const finalized: ClaimableInvite | null = finished.snapshot.val();
+   if (!finished.committed || !finalized || finalized.accepted !== true || finalized.claimedByUserID !== userID) {
+      throw BackendError.Conflict('Invitation could not be finalized.');
+   }
 
    return 'Admin Created Successfully';
 }
