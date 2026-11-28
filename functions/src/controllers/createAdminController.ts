@@ -30,8 +30,7 @@ export async function createAdminController(req: Request, res: Response): Promis
 
       return res.status(200).json({ message: doneString });
    } catch (error) {
-      const err = httpErrorFormatter(error);
-      console.error('Error in createAdminController:', error);
+      const err = httpErrorFormatter(error, { trustNativeStatus: false });
       return res.status(err.status).json(err.body);
    }
 }
