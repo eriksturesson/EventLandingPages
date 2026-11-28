@@ -3,7 +3,7 @@
       "admins": {
          "$websiteID": {
             "$userId": {
-               ".read": "auth != null && root.child('admins/' + $websiteID + '/' + auth.uid).exists()",
+               ".read": "auth != null && auth.uid === $userId",
                ".write": false
             }
          }
@@ -11,7 +11,7 @@
       "invitedAdmins": {
          "$websiteID": {
             "$inviteID": {
-               ".read": "auth != null && root.child('admins/' + $websiteID + '/' + auth.uid).exists() && (root.child('admins/' + $websiteID + '/' + auth.uid + '/role').val() === 'admin' || root.child('admins/' + $websiteID + '/' + auth.uid + '/role').val() === 'content creator' || root.child('admins/' + $websiteID + '/' + auth.uid + '/role').val() === 'superuser')",
+               ".read": false,
                ".write": false
             }
          }
