@@ -16,17 +16,17 @@ export async function getAdminsController(req: Request, res: Response): Promise<
       const uidFromToken = decodedToken.uid;
       const websiteID = req.headers['x-website-id'] as string;
 
-      if (!websiteID || typeof websiteID !== 'string' || websiteID.trim() === '') {
+      if (!websiteID || typeof websiteID !== 'string' || !/^[A-Za-z0-9_-]+$/.test(websiteID)) {
          throw BackendError.BadRequest('websiteID is required in the x-website-id header.');
       }
 
-      const roleSnap = await db.ref(`admins/${websiteID}/${uidFromToken}/role`).get();
+      const roleSnap = await db.ref(`admins/${websiteID}/${uidFromToken}`).get();
 
-      if (!roleSnap.exists()) {
+      if (!roleSnap.exists() || roleSnap.child('active').val() !== true) {
          throw BackendError.Forbidden('User has no role on this website.');
       }
 
-      const userRole = roleSnap.val();
+      const userRole = roleSnap.child('role').val();
       if (userRole !== 'admin' && userRole !== 'superuser' && userRole !== 'content creator') {
          throw BackendError.Forbidden('User does not have permission to view admins.');
       }
