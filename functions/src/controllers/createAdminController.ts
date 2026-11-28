@@ -12,6 +12,9 @@ export async function createAdminController(req: Request, res: Response): Promis
       const idToken = authHeader.split('Bearer ')[1];
       const decodedToken = await auth.verifyIdToken(idToken);
       const uidFromToken = decodedToken.uid;
+      if (!decodedToken.email || !decodedToken.email_verified) {
+         throw BackendError.Forbidden('Verify your email before accepting an invitation.');
+      }
 
       const { email, websiteID, inviteID } = req.body;
 
@@ -26,7 +29,10 @@ export async function createAdminController(req: Request, res: Response): Promis
          throw BackendError.BadRequest('websiteID is required and must be a non-empty string.');
       }
 
-      let doneString = await storeNewAdminService({ email, userID: uidFromToken, websiteID, inviteID });
+      if (decodedToken.email.toLowerCase() !== email.trim().toLowerCase()) {
+         throw BackendError.Forbidden('Invitation email does not match the signed-in account.');
+      }
+      const doneString = await storeNewAdminService({ email: decodedToken.email, userID: uidFromToken, websiteID, inviteID });
 
       return res.status(200).json({ message: doneString });
    } catch (error) {
