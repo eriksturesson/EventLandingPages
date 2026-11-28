@@ -42,7 +42,6 @@ export async function getAdminsService(websiteID: string): Promise<DBAdminUserWi
       Object.entries(admins).map(async ([uid, admin]) => {
          try {
             const userRecord = await auth.getUser(uid);
-            console.log('User record:', userRecord);
             return {
                ...admin,
                createdAt: userRecord?.metadata.creationTime || '',
@@ -51,8 +50,8 @@ export async function getAdminsService(websiteID: string): Promise<DBAdminUserWi
          } catch (error: any) {
             throw new BackendError({
                code: 500,
-               message: `Failed to enrich admin user ${uid}: ${error.message}`,
-               data: { uid, admin },
+               message: 'Failed to enrich admin user',
+               showUser: false,
             });
          }
       })
