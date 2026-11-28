@@ -17,12 +17,15 @@ export async function inviteAdminController(req: Request, res: Response): Promis
          throw BackendError.Unauthorized('Invalid token: missing user ID or email.');
       }
       const { email, role, websiteID } = req.body;
-      const inviterRoleSnap = await db.ref(`admins/${websiteID}/${uidFromToken}/role`).get();
+      if (!websiteID || typeof websiteID !== 'string' || !/^[A-Za-z0-9_-]+$/.test(websiteID)) {
+         throw BackendError.BadRequest('Invalid websiteID.');
+      }
+      const inviterRoleSnap = await db.ref(`admins/${websiteID}/${uidFromToken}`).get();
 
-      if (!inviterRoleSnap.exists()) {
+      if (!inviterRoleSnap.exists() || inviterRoleSnap.child('active').val() !== true) {
          throw BackendError.Forbidden('User has no role on this website.');
       }
-      const inviterRole = inviterRoleSnap.val();
+      const inviterRole = inviterRoleSnap.child('role').val();
       if (inviterRole !== 'admin' && inviterRole !== 'superuser') {
          throw BackendError.Forbidden('User does not have permission to invite admins.');
       }
@@ -34,9 +37,6 @@ export async function inviteAdminController(req: Request, res: Response): Promis
          throw BackendError.BadRequest('Role must be either "admin" or "content creator".');
       }
 
-      if (!websiteID || typeof websiteID !== 'string' || websiteID.trim() === '') {
-         throw BackendError.BadRequest('websiteID is required and must be a non-empty string.');
-      }
 
       let inviteID = await inviteAdminService({
          email,
