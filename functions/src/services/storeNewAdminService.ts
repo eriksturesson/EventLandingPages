@@ -13,11 +13,14 @@ export async function storeNewAdminService({
    email: string;
    inviteID: string;
 }): Promise<string> {
+   if (!/^[A-Za-z0-9_-]+$/.test(websiteID) || !/^[A-Za-z0-9_-]+$/.test(inviteID)) {
+      throw BackendError.BadRequest('Invalid invitation identifier.');
+   }
    //Get invitedObject so we know more about the invite
    const invitedRef = db.ref(`invitedAdmins/${websiteID}/${inviteID}`);
    const inviteObjectSnap = await invitedRef.get();
    const inviteData: InvitedAdmin = inviteObjectSnap.val();
-   if (!inviteData) throw BackendError.NotFound(`No invite found with ID ${inviteID} for website ${websiteID}`);
+   if (!inviteData) throw BackendError.NotFound('Invitation not found');
    const {
       invitedByEmail,
       invitedByUserID,
@@ -27,11 +30,18 @@ export async function storeNewAdminService({
       accepted,
       email: emailFromInvite,
    } = inviteData;
-   if (accepted) throw BackendError.Forbidden(`Invite with ID ${inviteID} has already been used`);
+   if (accepted) throw BackendError.Forbidden('Invitation already used');
+   const created = Date.parse(invitedAt);
+   if (!Number.isFinite(created) || created > Date.now() || Date.now() - created >= 24 * 60 * 60 * 1000) {
+      throw BackendError.Forbidden('Invitation expired');
+   }
+   if (role !== 'admin' && role !== 'content creator') {
+      throw BackendError.Forbidden('Invalid invitation role');
+   }
    if (websiteIDFromInvite !== websiteID)
-      throw BackendError.BadRequest(`Invite with ID ${inviteID} is not valid for website ${websiteID}`);
+      throw BackendError.BadRequest('Invitation does not match this website');
    if (emailFromInvite.toLowerCase() !== email.toLowerCase())
-      throw BackendError.BadRequest(`Invite with ID ${inviteID} is not valid for email ${email}`);
+      throw BackendError.BadRequest('Invitation does not match this account');
 
    const newAdmin: DBAdminUser = {
       id: userID,
@@ -45,7 +55,14 @@ export async function storeNewAdminService({
    };
 
    const adminRef = db.ref(`admins/${websiteID}/${userID}`);
-   await adminRef.set(newAdmin);
+   const result = await adminRef.transaction((existing) => {
+      // Never replace an existing role (including a superuser) using an invitation.
+      if (existing !== null) return undefined;
+      return newAdmin;
+   });
+   if (!result.committed) {
+      throw BackendError.Conflict('An admin account already exists for this website.');
+   }
    await invitedRef.update({ accepted: true });
 
    return 'Admin Created Successfully';
