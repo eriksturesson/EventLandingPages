@@ -1,97 +1,55 @@
-# Readme
+# EventLandingPages
 
--  This is a plattform for creating one or more landingpages for event(s) from one single codebase that an admin can edit (a CMS for eventpages).
--  Registrations (personal data) is handled via the call-to-action botton that you can lead to a form (google form etc), it is not handled in the platform.
--  This project uses firebase with "no-cost" plan from start. Just upgrade your plan if needed for production.
+Open-source React CMS for one or more event landing pages, using Firebase Hosting, Authentication, Realtime Database, Functions and Storage. Registration is handled by an external form linked from the event page.
 
-# You need to know this before starting:
+## Development
 
--  Typescript
--  React
--  How to set up a Firebase project
-
-# How to set up:
-
-1. A: Create a Firebase Project
-
-   -  Create your firebase project at firebase.com
-   -  Follow Firebase's own steps for deploying and setting up your project. Use `firebase init`. Install, when asked all these: `emulators`, `cloud functions`, `realtime database`, `storage` and `hosting`. Don't overwrite the `database.rules.json` nor `firebase.json` when asked during the installation (we set that up for you!).
-   -  Add the firebase config into the `.env` file you create in the root. See "Environment Configuration". You find your firebaseConfig in the firebase console --> firebase settings --> General
-   -  For production later, set up cleanup policy to remove backend images automatically to reduce costs
-
-1. B: Copy our database and storage rules from the root-folder `config`.
-
-1. ##
-
-📁 Environment Configuration
-A: Create a .env file in the root folder of your project and add your Firebase config like this:
-
-```ts
-VITE_FIREBASE_API_KEY=yourApikey;
-VITE_FIREBASE_AUTH_DOMAIN=yourAuthDomain;
-VITE_FIREBASE_DATABASE_URL=yourDbUrl
-VITE_FIREBASE_DATABASE_URL2=https://yourDB/firebasedatabase.app
-VITE_FIREBASE_PROJECT_ID = yourProjectID;
-VITE_FIREBASE_STORAGE_BUCKET = yourStorageBucket;
-VITE_FIREBASE_MESSAGING_SENDER_ID = yourMessageSenderID;
-VITE_FIREBASE_APP_ID = yourAppID;
-VITE_FIREBASE_MEASUREMENT_ID=yourMeasurementID
+Use Node.js 22 and npm 11 (Node 22 is also the current Functions runtime).
+```sh
+npm install
+npm --prefix functions install
+npm run build
+npm --prefix functions run build
 ```
 
-B: Create a .env file in the backend folder (functions) and add your Firebase config like this:
+For local development, use a disposable Firebase demo project and run the emulators with `npm run emulators -- --project demo-eventlandingpages`. Use the emulator UI at http://localhost:4000. Never import production users, credentials or content into a public test repository.
 
-```ts
-PROJECT_ID = yourProjectID;
-DATABASE_URL = yourDbUrl;
+## Configuration
+
+Copy the project's public Firebase web configuration into an untracked root `.env`:
+
+```dotenv
+VITE_FIREBASE_API_KEY=yourApiKey
+VITE_FIREBASE_AUTH_DOMAIN=yourAuthDomain
+VITE_FIREBASE_DATABASE_URL=yourDatabaseUrl
+VITE_FIREBASE_PROJECT_ID=yourProjectId
+VITE_FIREBASE_STORAGE_BUCKET=yourStorageBucket
+VITE_FIREBASE_MESSAGING_SENDER_ID=yourSenderId
+VITE_FIREBASE_APP_ID=yourAppId
 ```
 
-3. Change the storage.rules files to fit the name of your storage bucket link:
+For Functions, set PROJECT_ID and DATABASE_URL in a local untracked functions/.env or the approved deployment environment. Do not commit service-account credentials. Production Vite builds use the configured project, never localhost emulators.
 
-```
-rules_version = '2';
-service firebase.storage {
-  match /b/YOUR_BUCKET_ID.appspot.com/o {
-    match /{allPaths=**} {
-        allow read;
-        allow write: if request.auth != null;
-    }
-  }
-}
-```
+## Provisioning and authorization
 
-# Emulate your code:
+A trusted project administrator must create the initial site mapping (using the Firebase console or Admin SDK) before loading the site:
 
--  Run `npm run emulators`
--  All users are admins currently, so just create a user with email and password in firebase emulator (standard set tolocalhost:4000, in the auth-section) and login with those credentials. Everytime you restart the firebase emulators you will need to recreate your user.
+- `websiteIds/<site-id>`: websiteHostName (exact hostname), websiteID (same site ID), created (ISO timestamp).
+- `admins/<site-id>/<auth-uid>`: id, email, active: true, role: superuser, and any relevant invitation metadata. Use an existing verified Firebase Auth user.
+- Event content belongs under `websites/<site-id>`. Public visitors can read content; only active tenant editors can change it. Only trusted server code can modify roles/invitations and site mappings. Public traffic never auto-creates tenants.
 
-3. Deploy to firebase (not tested yet)
+For localhost, create a separate mapping with websiteHostName localhost. Unknown hostnames display an unavailable-site message. New invitations require verified email and expire after 24 hours. Treat editors as trusted to publish HTML/CSS; never store secrets in public event records.
 
--run `npm run build`(react-scripts runs build)
--run `firebase deploy`
+## Release gate (not yet production-ready)
 
-# Todo codewise:
+Before a production Firebase deployment, verify database rules and admin lifecycle against emulators; verify tenant-scoped Storage authorization, file types and size limits. Storage rules are not tracked in the current baseline: do not enable anonymous or all-authenticated-user writes. Do not deploy with insecure or missing Storage rules. Existing tenant records must be audited for valid active roles, mappings and content before migration.
 
-1. DB Security rules (unmentioned details)
-2. Check how to, or inform here in readme about how to limit datause to limit costs after a DDOS-attack
-3. Cookie Banner if Google Analytics or other cookies are stored
-4. Admin editing of pitchcards, backend functionality not implemented yet (style implemented)
-5. Admin editing of map, footer, sub-pages, top video/img, speaker(s) and organizers/participants
-6. Implement different css styles for different websites (fonts and colors for different webbpages, now all fonts will be the same for all landingpages)
-7. Implement adminRoles in db and implement that in the code. Currently all users are admins for all landingpages in the codebase.
-8. Go from firebase `realtime database` to `firestore database`
+The application builds to dist/. Configure Hosting and a deliberately selected Firebase project only after passing the release gate. Review Firebase pricing, quotas, budgets and billing requirements for Functions/Storage; a no-cost Hosting tier does not imply the entire platform is free.
 
-## Available Scripts
+## Scripts
 
-In the project directory, you can run:
+- `npm run dev` — Vite dev server on http://localhost:3002
+- `npm run build` — typecheck and build the frontend to dist/
+- `npm --prefix functions run build` — compile Functions
+- `npm run emulators` — local Firebase emulators (after configuring the demo project)
 
-### `npm run dev`
-
-Runs the app in the development mode.\
-Open [http://localhost:3002](http://localhost:3002) to view it in your browser.
-
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
-
-### `npm run build`
-
-Builds the app for production to the `build` folder.\
