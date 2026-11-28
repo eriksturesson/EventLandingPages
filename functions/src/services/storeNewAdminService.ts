@@ -2,6 +2,8 @@ import { BackendError } from 'backend-error';
 import { db } from '../firebaseSettings';
 import { DBAdminUser, InvitedAdmin } from '../interfaces/dbInterfaces';
 
+type ClaimableInvite = InvitedAdmin & { claimedByUserID?: string };
+
 export async function storeNewAdminService({
    websiteID,
    userID,
@@ -13,57 +15,74 @@ export async function storeNewAdminService({
    email: string;
    inviteID: string;
 }): Promise<string> {
-   if (!/^[A-Za-z0-9_-]+$/.test(websiteID) || !/^[A-Za-z0-9_-]+$/.test(inviteID)) {
+   if (!/^[A-Za-z0-9_-]+$/.test(websiteID) || !/^[A-Za-z0-9_-]+$/.test(inviteID) ||
+       !userID || /[.#$\[\]/\u0000-\u001f\u007f]/.test(userID)) {
       throw BackendError.BadRequest('Invalid invitation identifier.');
    }
-   //Get invitedObject so we know more about the invite
+
    const invitedRef = db.ref(`invitedAdmins/${websiteID}/${inviteID}`);
-   const inviteObjectSnap = await invitedRef.get();
-   const inviteData: InvitedAdmin = inviteObjectSnap.val();
-   if (!inviteData) throw BackendError.NotFound('Invitation not found');
-   const {
-      invitedByEmail,
-      invitedByUserID,
-      invitedAt,
-      role,
-      websiteID: websiteIDFromInvite,
-      accepted,
-      email: emailFromInvite,
-   } = inviteData;
-   if (accepted) throw BackendError.Forbidden('Invitation already used');
-   const created = Date.parse(invitedAt);
-   if (!Number.isFinite(created) || created > Date.now() || Date.now() - created >= 24 * 60 * 60 * 1000) {
-      throw BackendError.Forbidden('Invitation expired');
+   const adminRef = db.ref(`admins/${websiteID}/${userID}`);
+   const matches = (invite: ClaimableInvite, admin: DBAdminUser | null) =>
+      !!admin && admin.id === userID && admin.inviteID === inviteID &&
+      admin.active === true && admin.role === invite.role &&
+      typeof admin.email === 'string' && admin.email.toLowerCase() === email.toLowerCase();
+
+   const validIdentity = (invite: ClaimableInvite) =>
+      invite.websiteID === websiteID && invite.inviteID === inviteID &&
+      (invite.role === 'admin' || invite.role === 'content creator') &&
+      typeof invite.email === 'string' && invite.email.toLowerCase() === email.toLowerCase();
+
+   const unexpired = (invite: ClaimableInvite) => {
+      const created = Date.parse(invite.invitedAt);
+      const now = Date.now();
+      return Number.isFinite(created) && created <= now && now - created < 24 * 60 * 60 * 1000;
+   };
+
+   // A previous partial success can be acknowledged, but must never grant a new
+   // or changed role after expiry, acceptance, or revocation.
+   const previousAdmin: DBAdminUser | null = (await adminRef.get()).val();
+   const claim = await invitedRef.transaction((invite: ClaimableInvite | null) => {
+      // Return null rather than aborting on an empty local transaction cache.
+      if (!invite) return null;
+      if (!validIdentity(invite) || (invite.claimedByUserID && invite.claimedByUserID !== userID)) return undefined;
+      if (invite.accepted || !unexpired(invite)) {
+         if (invite.claimedByUserID !== userID || !matches(invite, previousAdmin)) return undefined;
+      }
+      return { ...invite, claimedByUserID: userID };
+   });
+   const invite: ClaimableInvite | null = claim.snapshot.val();
+   if (!claim.committed || !invite || invite.claimedByUserID !== userID) {
+      throw BackendError.Forbidden('Invitation is invalid, expired, or already used.');
    }
-   if (role !== 'admin' && role !== 'content creator') {
-      throw BackendError.Forbidden('Invalid invitation role');
-   }
-   if (websiteIDFromInvite !== websiteID)
-      throw BackendError.BadRequest('Invitation does not match this website');
-   if (emailFromInvite.toLowerCase() !== email.toLowerCase())
-      throw BackendError.BadRequest('Invitation does not match this account');
 
    const newAdmin: DBAdminUser = {
       id: userID,
-      inviteID: inviteID,
-      email: email,
-      invitedAt,
-      invitedByEmail,
-      invitedByUserID,
+      inviteID,
+      email,
+      invitedAt: invite.invitedAt,
+      invitedByEmail: invite.invitedByEmail,
+      invitedByUserID: invite.invitedByUserID,
       active: true,
-      role: role,
+      role: invite.role,
    };
 
-   const adminRef = db.ref(`admins/${websiteID}/${userID}`);
-   const result = await adminRef.transaction((existing) => {
-      // Never replace an existing role (including a superuser) using an invitation.
-      if (existing !== null) return undefined;
+   const result = await adminRef.transaction((existing: DBAdminUser | null) => {
+      if (matches(invite, existing)) return existing;
+      if (existing !== null || invite.accepted || !unexpired(invite)) return undefined;
       return newAdmin;
    });
    if (!result.committed) {
-      throw BackendError.Conflict('An admin account already exists for this website.');
+      throw BackendError.Conflict('An admin account already exists or the invitation expired.');
    }
-   await invitedRef.update({ accepted: true });
+
+   // A retry after an interrupted final write reaches this same operation.
+   // Never mark a different claim as accepted.
+   const finished = await invitedRef.transaction((current: ClaimableInvite | null) => {
+      if (!current || current.claimedByUserID !== userID || !validIdentity(current) ||
+          current.role !== invite.role) return undefined;
+      return { ...current, accepted: true };
+   });
+   if (!finished.committed) throw BackendError.Conflict('Invitation could not be finalized.');
 
    return 'Admin Created Successfully';
 }
