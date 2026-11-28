@@ -1,5 +1,5 @@
 import { BackendError } from 'backend-error';
-import { v4 as uuidv4 } from 'uuid';
+import { randomUUID } from 'node:crypto';
 import { db } from '../firebaseSettings';
 import { InvitedAdmin } from '../interfaces/dbInterfaces';
 
@@ -43,7 +43,7 @@ export async function inviteAdminService(args: InviteAdminProps): Promise<string
       });
    }
    // Generate unique invite ID/token
-   const inviteID = uuidv4();
+   const inviteID = randomUUID();
 
    // Compose the invite object
    const inviteData: InvitedAdmin = {
