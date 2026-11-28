@@ -35,7 +35,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
          if (firebaseUser) {
             setLoggedIn(true);
             setUser(firebaseUser);
-            console.log('Firebase user:', firebaseUser);
             console.log('Website ID:', websiteID);
             try {
                const data = await readAndWriteToFirebase({
@@ -43,7 +42,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
                   ref: `admins/${websiteID}/${firebaseUser.uid}/`,
                });
 
-               if (data && data.role) {
+               if (data && data.active === true && ['admin', 'superuser', 'content creator'].includes(data.role)) {
                   setRole(data.role);
                } else {
                   setRole(null);
