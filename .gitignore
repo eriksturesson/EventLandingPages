@@ -16,7 +16,6 @@ dist/
 # Public folder (only ignore if not used for hosting)
 # /public
 
-package-lock.json
 # Misc
 .DS_Store
 *.log
