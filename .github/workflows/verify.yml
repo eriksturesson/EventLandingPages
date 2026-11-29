@@ -43,7 +43,8 @@ jobs:
       - run: npm run build
       - run: npm audit --audit-level=high
   rules:
-    runs-on: ubuntu-latest
+    # Pin a browser-supported runner OS; ubuntu-latest currently resolves to 26.04.
+    runs-on: ubuntu-24.04
     env:
       PROJECT_ID: demo-eventlandingpages-ci
       STORAGE_BUCKET: demo-eventlandingpages-ci.appspot.com
