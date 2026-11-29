@@ -9,13 +9,11 @@ export default defineConfig({
    build: {
       outDir: 'dist',
       emptyOutDir: true,
-      rollupOptions: {
-         maxParallelFileOps: 10,
+      rolldownOptions: {
          input: {
             main: 'index.html',
          },
       },
-      minify: 'esbuild',
    },
    server: {
       // this ensures that the browser opens upon server start
