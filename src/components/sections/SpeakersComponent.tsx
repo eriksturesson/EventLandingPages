@@ -1,13 +1,13 @@
 import DeleteIcon from '@mui/icons-material/Delete';
 import { Box, Grid, Paper, SvgIcon, TextField, Typography } from '@mui/material';
 import { ref as dbRef, set } from 'firebase/database';
-import { deleteObject, ref } from 'firebase/storage';
+import { deleteSiteMedia } from '../../utils/siteMedia';
 import { useEffect, useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { useDbContent } from '../../contexts/DBContentContext';
 import { DBSpeaker, DBSpeakersKey } from '../../interfaces/dbInterfaces';
 import { SectionProps, SectionTypes } from '../../interfaces/sectionInterfaces';
-import { db, storage } from '../../utils/firebase';
+import { db } from '../../utils/firebase';
 import { EditorOfImage } from '../smallComponents/FileUploads';
 import { SaveTextsButton, handleStateTextChange } from '../smallComponents/TextEdits';
 import { CrossRemover } from '../smallComponents/CrossRemover';
@@ -35,16 +35,22 @@ export function SpeakersComponent(props: SectionProps): JSX.Element {
       }
    }, [content]);
 
-   const handleRemove = (id: string, imgStorageRef: string) => {
+   const handleRemove = async (id: string, imgStorageRef: string) => {
       const path = pageID
          ? `customPages/${pageID}/content/${sectionID}/content/${id}`
          : `homepageContent/${sectionID}/content/${id}`;
 
       const dbPath = dbRef(db, `websites/${websiteID}/${path}`);
-      set(dbPath, null); // delete from database
-      if (imgStorageRef) {
-         const imgRef = ref(storage, imgStorageRef);
-         deleteObject(imgRef).catch(console.error); // delete from storage
+      try {
+         await set(dbPath, null);
+      } catch {
+         alert('Could not remove the item. Please try again.');
+         return;
+      }
+      try {
+         await deleteSiteMedia(websiteID, id, imgStorageRef);
+      } catch {
+         alert('The item was removed, but media cleanup failed.');
       }
       setSpeakers((prev) => prev.filter((speaker) => speaker.id !== id));
    };
@@ -123,7 +129,7 @@ export function OneSpeaker({
 
    return adminEditor ? (
       <Paper elevation={5} sx={{ p: 2, borderRadius: 2, bgcolor: '#f9f9f9', mb: 3 }}>
-         <CrossRemover id={id} topRightOrCenter={'top-right'} onRemove={onRemove} />
+         <CrossRemover id={id} image={image} topRightOrCenter={'top-right'} onRemove={onRemove} />
 
          <Box sx={{ p: 2, borderRadius: 2, mb: 3 }}>
             <TextField
