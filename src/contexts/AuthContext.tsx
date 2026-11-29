@@ -1,4 +1,4 @@
-import { onAuthStateChanged, signOut, User } from 'firebase/auth';
+import { onIdTokenChanged, signOut, User } from 'firebase/auth';
 import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
 import { onValue, ref } from 'firebase/database';
 import { auth, db } from '../utils/firebase';
@@ -35,7 +35,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       setLoggedIn(null);
       setUser(null);
       if (!websiteID) return;
-      const unsubscribeAuth = onAuthStateChanged(auth, (firebaseUser) => {
+      const unsubscribeAuth = onIdTokenChanged(auth, (firebaseUser) => {
+         if (disposed) return;
          unsubscribeRole?.();
          unsubscribeRole = undefined;
          setRole(null);
