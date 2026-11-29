@@ -176,13 +176,15 @@ export function fileUpload(props: FileUploadProps): void {
                   // Unknown error occurred, inspect error.serverResponse
                   break;
             }
-            console.error(error.code);
+            console.error('Upload failed:', error.code);
+            if (error.code !== 'storage/canceled') {
+               alert('Upload failed. Check your permissions and try again.');
+            }
          },
          () => {
             // Handle successful uploads on complete
             // For instance, get the download URL: https://firebasestorage.googleapis.com/...
             getDownloadURL(uploadTask.snapshot.ref).then((downloadURL) => {
-               console.log('File available at', downloadURL);
                const startRef = pageID
                   ? `websites/${websiteID}/customPages/${pageID}/content/`
                   : `websites/${websiteID}/homepageContent/`;
@@ -198,13 +200,15 @@ export function fileUpload(props: FileUploadProps): void {
                   data = { image: downloadURL, order: order, id: randomKeyOrOneItem };
                   ref = startRef + `${sectionID}/content/${randomKeyOrOneItem}/`;
                }
-               readAndWriteToFirebase({
+               return readAndWriteToFirebase({
                   method: 'update',
                   ref: ref,
                   data: data,
                }).then(() => {
                   return downloadURL;
                });
+            }).catch(() => {
+               alert('The file uploaded, but the page could not be updated. Please try again.');
             });
          }
       );
