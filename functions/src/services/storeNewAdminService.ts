@@ -1,8 +1,9 @@
 import { BackendError } from 'backend-error';
+import { randomUUID } from 'node:crypto';
 import { db } from '../firebaseSettings';
 import { DBAdminUser, InvitedAdmin } from '../interfaces/dbInterfaces';
 
-type ClaimableInvite = InvitedAdmin & { claimedByUserID?: string };
+type ClaimableInvite = InvitedAdmin & { claimedByUserID?: string; grantAttemptID?: string };
 
 export async function storeNewAdminService({
    websiteID,
@@ -40,15 +41,19 @@ export async function storeNewAdminService({
 
    // A previous partial success can be acknowledged, but must never grant a new
    // or changed role after expiry, acceptance, or revocation.
+   const attemptID = randomUUID();
    const previousAdmin: DBAdminUser | null = (await adminRef.get()).val();
    const claim = await invitedRef.transaction((invite: ClaimableInvite | null) => {
       // Return null rather than aborting on an empty local transaction cache.
       if (!invite) return null;
       if (!validIdentity(invite) || (invite.claimedByUserID && invite.claimedByUserID !== userID)) return undefined;
-      if (invite.accepted || !unexpired(invite)) {
+      // Only the first successful claim gets permission to create a role. A
+      // later retry can acknowledge an existing matching role, never recreate it.
+      if (invite.claimedByUserID || invite.accepted || !unexpired(invite)) {
          if (invite.claimedByUserID !== userID || !matches(invite, previousAdmin)) return undefined;
+         return invite;
       }
-      return { ...invite, claimedByUserID: userID };
+      return { ...invite, claimedByUserID: userID, grantAttemptID: attemptID };
    });
    const invite: ClaimableInvite | null = claim.snapshot.val();
    if (!claim.committed || !invite || invite.claimedByUserID !== userID) {
@@ -69,7 +74,7 @@ export async function storeNewAdminService({
    const result = await adminRef.transaction((existing: DBAdminUser | null) => {
       if (matches(invite, existing)) return existing;
       if (existing !== null) return undefined;
-      if (invite.accepted || !unexpired(invite)) return null;
+      if (invite.grantAttemptID !== attemptID || invite.accepted || !unexpired(invite)) return null;
       return newAdmin;
    });
    if (!result.committed || !matches(invite, result.snapshot.val())) {
@@ -89,5 +94,10 @@ export async function storeNewAdminService({
       throw BackendError.Conflict('Invitation could not be finalized.');
    }
 
+   // If an operator removed or disabled the role during finalization, fail
+   // closed. Never recreate the role on a retry using the consumed invitation.
+   if (!matches(invite, (await adminRef.get()).val())) {
+      throw BackendError.Conflict('Admin access changed. Request a new invitation.');
+   }
    return 'Admin Created Successfully';
 }
