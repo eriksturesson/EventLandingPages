@@ -1,6 +1,5 @@
 import AddPhotoAlternateIcon from '@mui/icons-material/AddPhotoAlternate';
 import { Box, Button, SvgIcon } from '@mui/material';
-import { getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage';
 import React from 'react';
 import addNewSpeakerExample from '../../assets/addNewSpeakerExample.png';
 import briefcaseExample from '../../assets/briefcaseExample.png';
@@ -10,7 +9,7 @@ import logoExample from '../../assets/logoExample.png';
 import mapImageExample from '../../assets/mapImageExample.png';
 import { useDbContent } from '../../contexts/DBContentContext';
 import { SectionTypes } from '../../interfaces/sectionInterfaces';
-import { storage } from '../../utils/firebase';
+import { allowedMediaTypes, MAX_MEDIA_BYTES, uploadSiteMedia } from '../../utils/siteMedia';
 import { readAndWriteToFirebase } from '../../utils/firebaseFunctions';
 import { fileType } from './fileType';
 
@@ -115,103 +114,47 @@ interface FileUploadProps extends ParticipantCardFileUploadProps {
    pageID: string | null;
 }
 
-export function fileUpload(props: FileUploadProps): void {
+export async function fileUpload(props: FileUploadProps): Promise<void> {
    const { event, order, sectionName, sectionID, id, websiteID, pageID } = props;
-   const file = event?.target?.files ? event.target.files[0] : null;
-   let randomKeyOrOneItem;
-
-   if (sectionName === 'fullScreenMedia') {
-      randomKeyOrOneItem = fileType(file);
-   } else {
-      //If ID exists, we are probably replacing an existing image, otherwise create a new
-      randomKeyOrOneItem = id;
+   const file = event.target.files?.[0];
+   if (!file) return;
+   const itemID = sectionName === 'fullScreenMedia' ? fileType(file) : id;
+   if (!itemID || !websiteID) {
+      alert('Choose a valid site and media item first.');
+      return;
    }
-   if (file) {
-      const MAX_FILE_SIZE_MB = 5;
-      const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
-
-      if (file.size > MAX_FILE_SIZE_BYTES) {
-         alert(`File is too large. Max size is ${MAX_FILE_SIZE_MB}MB.`);
-         return;
-      }
-
-      const safeFileName = file.name
-         .normalize('NFD')
-         .replace(/[\u0300-\u036f]/g, '') // remove diacritics like å, ä, ö
-         .replace(/[^a-zA-Z0-9._-]/g, '_'); // replace spaces and special chars
-
-      const storageRef = ref(storage, `websites/${websiteID}/${randomKeyOrOneItem}/${safeFileName}`);
-      const uploadTask = uploadBytesResumable(storageRef, file);
-
-      uploadTask.on(
-         'state_changed',
-         (snapshot) => {
-            // Observe state change events such as progress, pause, and resume
-            // Get task progress, including the number of bytes uploaded and the total number of bytes to be uploaded
-            const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-            console.log('Upload is ' + progress + '% done');
-            switch (snapshot.state) {
-               case 'paused':
-                  console.log('Upload is paused');
-                  break;
-               case 'running':
-                  console.log('Upload is running');
-                  break;
-            }
-         },
-         (error) => {
-            // A full list of error codes is available at
-            // https://firebase.google.com/docs/storage/web/handle-errors
-            switch (error.code) {
-               case 'storage/unauthorized':
-                  // User doesn't have permission to access the object
-                  break;
-               case 'storage/canceled':
-                  // User canceled the upload
-                  break;
-
-               // ...
-
-               case 'storage/unknown':
-                  // Unknown error occurred, inspect error.serverResponse
-                  break;
-            }
-            console.error('Upload failed:', error.code);
-            if (error.code !== 'storage/canceled') {
-               alert('Upload failed. Check your permissions and try again.');
-            }
-         },
-         () => {
-            // Handle successful uploads on complete
-            // For instance, get the download URL: https://firebasestorage.googleapis.com/...
-            getDownloadURL(uploadTask.snapshot.ref).then((downloadURL) => {
-               const startRef = pageID
-                  ? `websites/${websiteID}/customPages/${pageID}/content/`
-                  : `websites/${websiteID}/homepageContent/`;
-               let data = {};
-               let ref = '';
-               if (sectionName === 'fullScreenMedia') {
-                  data = { media: downloadURL, order: order, id: randomKeyOrOneItem, mediaType: fileType(file) };
-                  ref = startRef + `${sectionID}/content/`;
-               } else if (sectionName === 'footer') {
-                  data = { mapImage: downloadURL };
-                  ref = startRef + `${sectionID}/content/`;
-               } else {
-                  data = { image: downloadURL, order: order, id: randomKeyOrOneItem };
-                  ref = startRef + `${sectionID}/content/${randomKeyOrOneItem}/`;
-               }
-               return readAndWriteToFirebase({
-                  method: 'update',
-                  ref: ref,
-                  data: data,
-               }).then(() => {
-                  return downloadURL;
-               });
-            }).catch(() => {
-               alert('The file uploaded, but the page could not be updated. Please try again.');
-            });
-         }
-      );
+   if (!allowedMediaTypes.includes(file.type) || file.size === 0 || file.size > MAX_MEDIA_BYTES) {
+      alert('Choose a JPEG, PNG, GIF, WebP, MP4 or WebM file up to 5 MiB.');
+      return;
+   }
+   if (sectionName !== 'fullScreenMedia' && !file.type.startsWith('image/')) {
+      alert('Choose an image for this section.');
+      return;
+   }
+   let downloadURL: string;
+   try {
+      downloadURL = await uploadSiteMedia(websiteID, itemID, file);
+   } catch {
+      alert('Upload failed. Check your permissions and try again.');
+      return;
+   }
+   const startRef = pageID
+      ? `websites/${websiteID}/customPages/${pageID}/content/`
+      : `websites/${websiteID}/homepageContent/`;
+   let data: object;
+   let path = startRef + `${sectionID}/content/`;
+   if (sectionName === 'fullScreenMedia') {
+      data = { media: downloadURL, order, id: itemID, mediaType: fileType(file) };
+   } else if (sectionName === 'footer') {
+      data = { mapImage: downloadURL };
+   } else {
+      data = { image: downloadURL, order, id: itemID };
+      path += itemID + '/';
+   }
+   try {
+      await readAndWriteToFirebase({ method: 'update', ref: path, data });
+   } catch {
+      alert('The file uploaded, but the page could not be updated. Please try again.');
    }
 }
 
@@ -223,7 +166,7 @@ export function ImageButtonFileUpload(props: ParticipantCardFileUploadProps): JS
          Upload new image or video
          <input
             hidden
-            accept="image/*,video/*"
+            accept={allowedMediaTypes.filter(type => sectionName === 'fullScreenMedia' || type.startsWith('image/')).join(',')}
             type="file"
             id={`fileInput-${sectionID}-${id}`}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
