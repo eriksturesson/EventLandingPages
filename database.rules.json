@@ -19,7 +19,7 @@
       "websites": {
          "$website_id": {
             ".read": true,
-            ".write": "auth != null && root.child('admins/' + $website_id + '/' + auth.uid + '/active').val() === true && (root.child('admins/' + $website_id + '/' + auth.uid + '/role').val() === 'admin' || root.child('admins/' + $website_id + '/' + auth.uid + '/role').val() === 'superuser' || root.child('admins/' + $website_id + '/' + auth.uid + '/role').val() === 'content creator')"
+            ".write": "auth != null && auth.token.email_verified === true && root.child('admins/' + $website_id + '/' + auth.uid + '/active').val() === true && (root.child('admins/' + $website_id + '/' + auth.uid + '/role').val() === 'admin' || root.child('admins/' + $website_id + '/' + auth.uid + '/role').val() === 'superuser' || root.child('admins/' + $website_id + '/' + auth.uid + '/role').val() === 'content creator')"
          }
       },
       "websiteIds": {
