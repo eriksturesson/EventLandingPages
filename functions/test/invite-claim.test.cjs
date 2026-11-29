@@ -13,8 +13,12 @@ test('admin invitation claims, retries and role preservation against RTDB emulat
    const settingsPath = require.resolve('../lib/firebaseSettings.js');
    // Inject the explicitly demo-only database; never load production credentials.
    let interruptFinalization = false;
+   let interruptGrant = false;
    const serviceDb = { ref(path) {
       const ref = db.ref(path);
+      if (interruptGrant && path.startsWith('admins/')) {
+         ref.transaction = async () => { throw new Error('Synthetic interrupted grant'); };
+      }
       if (path.startsWith('invitedAdmins/')) {
          const original = ref.transaction.bind(ref);
          ref.transaction = (fn, ...args) => {
@@ -65,6 +69,23 @@ test('admin invitation claims, retries and role preservation against RTDB emulat
       await db.ref('admins/' + site + '/retryUser/active').set(false);
       await assert.rejects(accept(args('retry', 'retryUser')));
       assert.equal((await admin('retryUser')).active, false);
+
+      await seed('removed');
+      interruptFinalization = true;
+      await assert.rejects(accept(args('removed', 'removedUser')));
+      interruptFinalization = false;
+      assert.equal((await admin('removedUser')).active, true);
+      await db.ref('admins/' + site + '/removedUser').remove();
+      await assert.rejects(accept(args('removed', 'removedUser')));
+      assert.equal(await admin('removedUser'), null);
+
+      await seed('interruptedGrant');
+      interruptGrant = true;
+      await assert.rejects(accept(args('interruptedGrant', 'interruptedUser')));
+      interruptGrant = false;
+      assert.equal((await invitation('interruptedGrant')).claimedByUserID, 'interruptedUser');
+      await assert.rejects(accept(args('interruptedGrant', 'interruptedUser')));
+      assert.equal(await admin('interruptedUser'), null);
 
       await seed('expired', { invitedAt: new Date(Date.now() - 25 * 3600 * 1000).toISOString() });
       await assert.rejects(accept(args('expired', 'expiredUser')));
