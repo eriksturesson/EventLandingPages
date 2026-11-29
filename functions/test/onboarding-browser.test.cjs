@@ -84,6 +84,7 @@ test('browser invitation onboarding, verification, and revoked access', { timeou
          throw error;
       }
       assert.equal(accepts, 1);
+      assert.deepEqual(errors, [], 'editor must render without uncaught browser errors');
       await role.update({ active: false });
       await page.getByText('Checking access.', { exact: false }).waitFor({ timeout: 15000 });
       assert.equal(await page.getByText('Editing Homepage', { exact: true }).count(), 0);

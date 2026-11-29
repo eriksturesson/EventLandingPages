@@ -1,10 +1,10 @@
-import AddPhotoAlternateIcon from '@mui/icons-material/AddPhotoAlternate';
+import { AddPhotoAlternate as AddPhotoAlternateIcon, Apartment as ApartmentIcon } from '@mui/icons-material';
 import { Box, Button, SvgIcon } from '@mui/material';
 import React from 'react';
 import addNewSpeakerExample from '../../assets/addNewSpeakerExample.png';
 import briefcaseExample from '../../assets/briefcaseExample.png';
 // import companyExample from '../../assets/companyExample.png';
-import ApartmentIcon from '@mui/icons-material/Apartment';
+
 import logoExample from '../../assets/logoExample.png';
 import mapImageExample from '../../assets/mapImageExample.png';
 import { useDbContent } from '../../contexts/DBContentContext';

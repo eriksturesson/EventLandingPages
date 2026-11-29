@@ -1,4 +1,4 @@
-import DeleteIcon from '@mui/icons-material/Delete';
+import { Delete as DeleteIcon } from '@mui/icons-material';
 import { Box, Grid, SvgIcon } from '@mui/material';
 import { ref as dbRef, set } from 'firebase/database';
 import { deleteSiteMedia } from '../../utils/siteMedia';

@@ -1,4 +1,4 @@
-import DeleteIcon from '@mui/icons-material/Delete';
+import { Delete as DeleteIcon, Apartment as ApartmentIcon } from '@mui/icons-material';
 import { Box, CardMedia, Grid, SvgIcon } from '@mui/material';
 import { ref as dbRef, set } from 'firebase/database';
 import { deleteSiteMedia } from '../../utils/siteMedia';
@@ -9,7 +9,7 @@ import { DBOrganizersKey, OrganizerObject } from '../../interfaces/dbInterfaces'
 import { SectionProps, SectionTypes } from '../../interfaces/sectionInterfaces';
 import { db } from '../../utils/firebase';
 import { EditorOfImage } from '../smallComponents/FileUploads';
-import ApartmentIcon from '@mui/icons-material/Apartment';
+
 import { CrossRemover } from '../smallComponents/CrossRemover';
 export function OneOrganizer({
    organizer,
