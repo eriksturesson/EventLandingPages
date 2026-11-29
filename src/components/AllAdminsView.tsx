@@ -45,8 +45,10 @@ const AllAdminsView: React.FC = () => {
    };
 
    useEffect(() => {
-      if (open) fetchAdmins();
-   }, [open]);
+      if (open && (role === 'admin' || role === 'superuser')) fetchAdmins();
+      else { setAdmins([]); setInvites([]); setOpen(false); }
+   }, [open, role, websiteID, user?.uid]);
+   if (role !== 'admin' && role !== 'superuser') return null;
 
    return (
       <>
