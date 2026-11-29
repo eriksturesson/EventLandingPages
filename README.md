@@ -38,7 +38,7 @@ A trusted project administrator must create the initial site mapping (using the 
 - `admins/<site-id>/<auth-uid>`: id, email, active: true, role: superuser, and any relevant invitation metadata. Use an existing verified Firebase Auth user.
 - Event content belongs under `websites/<site-id>`. Public visitors can read content; only active tenant editors can change it. Only trusted server code can modify roles/invitations and site mappings. Public traffic never auto-creates tenants.
 
-For localhost, create a separate mapping with websiteHostName localhost. Unknown hostnames display an unavailable-site message. New invitations require verified email and expire after 24 hours. Treat editors as trusted to publish HTML/CSS; never store secrets in public event records.
+For localhost, create a separate mapping with websiteHostName localhost. Unknown hostnames display an unavailable-site message. New invitations require verified email and expire after 24 hours. Each invitation grants a role at most once. If the first grant is interrupted before the role exists, or the role is later removed, the original invitation cannot recreate it. A trusted administrator must revoke the unusable invitation and issue a fresh one; do not manually reset its claim fields. A retry may acknowledge an already existing matching active role. Treat editors as trusted to publish HTML/CSS; never store secrets in public event records.
 
 ## Public media policy
 
@@ -46,7 +46,7 @@ All client Storage writes and listing are denied by the checked-in storage.rules
 
 ## Release gate (not yet production-ready)
 
-The old automatic Firebase deployment is disabled; the release-gate workflow intentionally cannot deploy. Before re-enabling deployment, verify the end-to-end browser onboarding and actual Functions HTTP media routes, audit existing tenant roles, mappings, public media paths and legacy fixtures, reconcile orphaned objects, and agree a rollback-safe migration. Deploy the checked-in rules and Functions together with the compatible frontend; never deploy only the frontend with the old permissive rules. No production project is touched by the demo tests.
+The old automatic Firebase deployment is disabled; the release-gate workflow intentionally cannot deploy. Before re-enabling deployment, verify the end-to-end browser onboarding (including email verification and role updates), audit existing tenant roles, mappings, public media paths and legacy fixtures, reconcile orphaned objects, and agree a rollback-safe migration. Deploy the checked-in rules and Functions together with the compatible frontend; never deploy only the frontend with the old permissive rules. No production project is touched by the demo tests.
 
 The application builds to dist/. Configure Hosting and a deliberately selected Firebase project only after passing the release gate. Review Firebase pricing, quotas, budgets and billing requirements for Functions/Storage; a no-cost Hosting tier does not imply the entire platform is free.
 
