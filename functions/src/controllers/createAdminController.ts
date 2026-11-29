@@ -10,7 +10,9 @@ export async function createAdminController(req: Request, res: Response): Promis
          throw BackendError.Unauthorized('Missing or invalid Authorization header.');
       }
       const idToken = authHeader.split('Bearer ')[1];
-      const decodedToken = await auth.verifyIdToken(idToken);
+      let decodedToken;
+      try { decodedToken = await auth.verifyIdToken(idToken, true); }
+      catch { throw BackendError.Unauthorized('Invalid or revoked session.'); }
       const uidFromToken = decodedToken.uid;
       if (!decodedToken.email || !decodedToken.email_verified) {
          throw BackendError.Forbidden('Verify your email before accepting an invitation.');
