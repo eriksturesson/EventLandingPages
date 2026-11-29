@@ -10,10 +10,12 @@ export async function inviteAdminController(req: Request, res: Response): Promis
          throw BackendError.Unauthorized('Missing or invalid Authorization header.');
       }
       const idToken = authHeader.split('Bearer ')[1];
-      const decodedToken = await auth.verifyIdToken(idToken);
+      let decodedToken;
+      try { decodedToken = await auth.verifyIdToken(idToken, true); }
+      catch { throw BackendError.Unauthorized('Invalid or revoked session.'); }
       const uidFromToken = decodedToken.uid;
       const emailFromToken = decodedToken.email;
-      if (!uidFromToken || !emailFromToken) {
+      if (!uidFromToken || !emailFromToken || !decodedToken.email_verified) {
          throw BackendError.Unauthorized('Invalid token: missing user ID or email.');
       }
       const { email, role, websiteID } = req.body;
@@ -29,7 +31,7 @@ export async function inviteAdminController(req: Request, res: Response): Promis
       if (inviterRole !== 'admin' && inviterRole !== 'superuser') {
          throw BackendError.Forbidden('User does not have permission to invite admins.');
       }
-      if (!email || typeof email !== 'string') {
+      if (typeof email !== 'string' || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
          throw BackendError.BadRequest('Email is required and must be a string.');
       }
 
@@ -39,7 +41,7 @@ export async function inviteAdminController(req: Request, res: Response): Promis
 
 
       let inviteID = await inviteAdminService({
-         email,
+         email: email.trim(),
          role,
          websiteID,
          invitedByUserID: uidFromToken,
