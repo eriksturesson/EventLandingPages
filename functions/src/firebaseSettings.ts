@@ -8,6 +8,7 @@ dotenv.config();
 const isDev = process.env.FUNCTIONS_EMULATOR === 'true';
 const projectId = process.env.PROJECT_ID;
 const databaseUrl = process.env.DATABASE_URL;
+const emulatorProject = process.env.GCLOUD_PROJECT || process.env.PROJECT_ID || 'demo-eventlandingpages';
 
 
 if (!isDev) {
@@ -16,8 +17,9 @@ if (!isDev) {
 }
 
 const firebaseConfig = isDev
-   ? { databaseURL: 'http://localhost:9000?ns=emulator' }
+   ? { projectId: emulatorProject, databaseURL: 'https://' + emulatorProject + '.firebaseio.com' }
    : {
+        projectId,
         credential: applicationDefault(),
         databaseURL: databaseUrl,
      };
