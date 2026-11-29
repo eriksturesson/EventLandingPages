@@ -33,7 +33,7 @@ test('tenant media service and Storage rules against disposable emulators', { ti
    const email = randomUUID() + '@example.invalid';
    const password = 'test-password-123';
    const png = Buffer.from('89504e470d0a1a0a00000000', 'hex');
-   let uid, object;
+   let uid, object, httpObject;
    try {
       const user = await auth.createUser({ email, password, emailVerified: true });
       uid = user.uid;
@@ -66,8 +66,28 @@ test('tenant media service and Storage rules against disposable emulators', { ti
       await deleteMedia(header, site, object);
       await assert.rejects(clientStorage.getMetadata(stored));
       await deleteMedia(header, site, object);
+
+      // Exercise the real deployed Express route in the Functions emulator, not just its service.
+      const base = 'http://127.0.0.1:5001/' + projectId + '/us-central1/api/';
+      const requestHeaders = { 'Content-Type': 'image/png', 'x-website-id': site, 'x-media-item-id': 'http-item' };
+      const post = (headers) => fetch(base + 'uploadMedia', { method: 'POST', headers, body: png });
+      const preflight = await fetch(base + 'uploadMedia', { method: 'OPTIONS', headers: { Origin: 'https://example.invalid', 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'authorization,content-type,x-website-id,x-media-item-id' } });
+      assert.equal(preflight.status, 204);
+      assert.match(preflight.headers.get('access-control-allow-headers') || '', /x-media-item-id/i);
+      assert.equal((await post(requestHeaders)).status, 401);
+      assert.equal((await post({ ...requestHeaders, Authorization: header, 'x-website-id': other })).status, 403);
+      const uploaded = await post({ ...requestHeaders, Authorization: header });
+      assert.equal(uploaded.status, 201, 'actual binary upload HTTP route');
+      httpObject = (await uploaded.json()).path;
+      assert.match(httpObject, new RegExp('^websites/' + site + '/http-item/'));
+      assert.match(await clientStorage.getDownloadURL(clientStorage.ref(storage, httpObject)), /alt=media/);
+      const remove = websiteID => fetch(base + 'deleteMedia', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: header, 'x-website-id': websiteID }, body: JSON.stringify({ path: httpObject }) });
+      assert.equal((await remove(other)).status, 403);
+      assert.equal((await remove(site)).status, 204);
+      await assert.rejects(clientStorage.getMetadata(clientStorage.ref(storage, httpObject)));
    } finally {
       if (object) await bucket.file(object).delete({ ignoreNotFound: true });
+      if (httpObject) await bucket.file(httpObject).delete({ ignoreNotFound: true });
       await db.ref('admins/' + site).remove();
       if (uid) await auth.deleteUser(uid);
       delete require.cache[settingsPath];
