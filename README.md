@@ -6,8 +6,8 @@ Open-source React CMS for one or more event landing pages, using Firebase Hostin
 
 Use Node.js 22 and npm 11 (Node 22 is also the current Functions runtime).
 ```sh
-npm install
-npm --prefix functions install
+npm ci
+npm --prefix functions ci
 npm run build
 npm --prefix functions run build
 ```
