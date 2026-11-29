@@ -63,7 +63,7 @@ jobs:
       - run: npm ci --no-audit
       - run: npm --prefix functions ci --no-audit
       - run: npm --prefix functions run build
-      - run: node --test test/media-audit.test.mjs
+      - run: node --test test/media-audit.test.mjs test/tenant-audit.test.mjs
       - run: npx --no-install firebase emulators:exec --project demo-eventlandingpages-ci --only auth,database,storage,functions "node --test --test-concurrency=1 test/database-rules.test.mjs functions/test/invite-claim.test.cjs functions/test/media.test.cjs functions/test/onboarding-http.test.cjs"
       - name: Install isolated browser test tooling
         run: |

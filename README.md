@@ -50,6 +50,12 @@ Run `node tools/media-audit.mjs /private/rtdb-export.json /private/storage-paths
 
 `unreferencedInSnapshot` is a review list, not proof of orphanhood: external references, unusual encodings, concurrent edits, and incomplete snapshots can produce misleading results. Verify completeness, active references, object age and backup/rollback independently before any separately authorized cleanup. Legacy paths require separate manual review. Synthetic regression tests: `node --test test/media-audit.test.mjs`.
 
+## Read-only tenant and Auth reconciliation
+
+Before release, run `node tools/tenant-audit.mjs /private/rtdb-export.json /private/auth-export.json` against complete, authorized exports of the same confirmed project taken during a quiescent window. The Auth JSON must contain a `users` array with Firebase export fields (`localId`, `email`, `emailVerified`, and `disabled` when present). Keep the Auth export strictly private: it may contain password hashes and other sensitive data. The report includes tenant/UID paths; never upload either input or the full report to public CI, Jira or Git. Only share sanitized counts and finding codes.
+
+The offline audit flags malformed or duplicate hostname mappings, unmapped content/roles, invalid role records, missing/mismatched/disabled/unverified active accounts, missing eligible superusers and structurally invalid invitations. Exit 1 means blockers or invalid input; review findings even on exit 0. This is not proof of snapshot completeness, real identity ownership, authorization, or migration success; an operator must verify those separately. No data is written and no network requests are made. Do not auto-repair, delete, or reactivate accounts from the report. Synthetic tests: `node --test test/tenant-audit.test.mjs`.
+
 ## Release gate (not yet production-ready)
 
 The old automatic Firebase deployment is disabled; the release-gate workflow intentionally cannot deploy. Before re-enabling deployment, verify the end-to-end browser onboarding (including email verification and role updates), audit existing tenant roles, mappings, public media paths and legacy fixtures, reconcile orphaned objects, and agree a rollback-safe migration. Deploy the checked-in rules and Functions together with the compatible frontend; never deploy only the frontend with the old permissive rules. No production project is touched by the demo tests.
