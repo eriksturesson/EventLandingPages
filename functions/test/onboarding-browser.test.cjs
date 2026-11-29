@@ -52,6 +52,8 @@ test('browser invitation onboarding, verification, and revoked access', { timeou
          return ['localhost', '127.0.0.1'].includes(url.hostname) && ['3002', '9099', '9000', '9199', '5001'].includes(url.port) ? route.continue() : route.abort();
       });
       const page = await context.newPage();
+      const errors = [];
+      page.on('pageerror', error => errors.push(error.name + ': ' + error.message.slice(0, 200)));
       const inviteUrl = origin + '/create-admin?' + new URLSearchParams({ id: inviteID, email });
       let accepts = 0;
       page.on('request', req => { if (req.method() === 'POST' && req.url() === api + 'createAdmin') accepts++; });
@@ -73,8 +75,14 @@ test('browser invitation onboarding, verification, and revoked access', { timeou
       assert.equal((await auth.getUser(invited.uid)).emailVerified, true);
       await page.getByRole('button', { name: 'Create Admin' }).click();
       await page.waitForURL('**/admin', { timeout: 30000 });
-      await page.getByText('Editing Homepage', { exact: true }).waitFor({ timeout: 30000 });
-      assert.equal((await role.get()).val().role, 'content creator');
+      assert.equal((await role.get()).val()?.role, 'content creator', 'server role must exist before checking UI');
+      try {
+         await page.getByText('Editing Homepage', { exact: true }).waitFor({ timeout: 30000 });
+      } catch (error) {
+         // Synthetic fixture only. Log state flags and exception type, never tokens or URL.
+         console.error('Admin UI state:', { waiting: await page.getByText('Checking access.', { exact: false }).count(), login: await page.getByText('Logga in', { exact: true }).count(), root: await page.locator('#root').innerText().then(v => v.length), pageErrors: errors });
+         throw error;
+      }
       assert.equal(accepts, 1);
       await role.update({ active: false });
       await page.getByText('Checking access.', { exact: false }).waitFor({ timeout: 15000 });
