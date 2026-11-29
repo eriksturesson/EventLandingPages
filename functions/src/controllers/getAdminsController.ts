@@ -11,7 +11,10 @@ export async function getAdminsController(req: Request, res: Response): Promise<
       }
 
       const idToken = authHeader.split('Bearer ')[1];
-      const decodedToken = await auth.verifyIdToken(idToken);
+      let decodedToken;
+      try { decodedToken = await auth.verifyIdToken(idToken, true); }
+      catch { throw BackendError.Unauthorized('Invalid or revoked session.'); }
+      if (!decodedToken.email_verified) throw BackendError.Forbidden('Verified account required.');
 
       const uidFromToken = decodedToken.uid;
       const websiteID = req.headers['x-website-id'] as string;
@@ -27,7 +30,7 @@ export async function getAdminsController(req: Request, res: Response): Promise<
       }
 
       const userRole = roleSnap.child('role').val();
-      if (userRole !== 'admin' && userRole !== 'superuser' && userRole !== 'content creator') {
+      if (userRole !== 'admin' && userRole !== 'superuser') {
          throw BackendError.Forbidden('User does not have permission to view admins.');
       }
       const { admins, invites } = await getAdminsAndInvitesService(websiteID);
