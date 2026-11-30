@@ -6,7 +6,7 @@ import { connectStorageEmulator, getStorage } from 'firebase/storage';
 import { awesomeLogStyle } from './awesomeLogStyle';
 
 type CONFIGS = 'development' | 'production';
-export const devSettings: CONFIGS = import.meta.env.VITE_NODE_ENV === 'production' ? 'production' : 'development';
+export const devSettings: CONFIGS = import.meta.env.DEV && import.meta.env.VITE_NODE_ENV !== 'production' ? 'development' : 'production';
 ///////////////////////////////////////
 //LOCAL VARIABLE FOR URL TO CLOUD FUNCTION REQUEST
 let beginingOfCloudFunctionRequestUrl = '';
@@ -21,7 +21,7 @@ if (devSettings === 'development') {
    config = {
       apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
       authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-      databaseURL: 'https://emulator.firebaseio.com',
+      databaseURL: `https://${import.meta.env.VITE_FIREBASE_PROJECT_ID}.firebaseio.com`,
       projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
       storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
       messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
@@ -65,3 +65,6 @@ if (devSettings === 'development') {
 export const createAdminURL: string = beginingOfCloudFunctionRequestUrl + 'createAdmin';
 export const inviteAdminURL: string = beginingOfCloudFunctionRequestUrl + 'inviteAdmin';
 export const getAdminsURL: string = beginingOfCloudFunctionRequestUrl + 'getAdmins';
+
+export const uploadMediaURL = beginingOfCloudFunctionRequestUrl + 'uploadMedia';
+export const deleteMediaURL = beginingOfCloudFunctionRequestUrl + 'deleteMedia';

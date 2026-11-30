@@ -1,5 +1,5 @@
-import MenuIcon from '@mui/icons-material/Menu';
-import SettingsIcon from '@mui/icons-material/Settings';
+import { Menu as MenuIcon, Settings as SettingsIcon } from '@mui/icons-material';
+
 import {
    Box,
    Button,

@@ -1,0 +1,13 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Event media is public; other objects remain private. Clients never write.
+    match /websites/{websiteID}/{itemID}/{filename} {
+      allow get: if true;
+      allow list, write: if false;
+    }
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

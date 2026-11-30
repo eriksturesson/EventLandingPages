@@ -1,8 +1,5 @@
-import AddIcon from '@mui/icons-material/Add';
-import DeleteIcon from '@mui/icons-material/Delete';
-import EditIcon from '@mui/icons-material/Edit';
-import EditNoteIcon from '@mui/icons-material/EditNote';
-import MenuIcon from '@mui/icons-material/Menu';
+import { Add as AddIcon, Delete as DeleteIcon, Edit as EditIcon, EditNote as EditNoteIcon, Menu as MenuIcon } from '@mui/icons-material';
+
 import { Box, Button, Drawer, IconButton, List, ListItem, ListItemText, Modal, TextField, Typography } from '@mui/material';
 import { useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';

@@ -1,97 +1,71 @@
-# Readme
+# EventLandingPages
 
--  This is a plattform for creating one or more landingpages for event(s) from one single codebase that an admin can edit (a CMS for eventpages).
--  Registrations (personal data) is handled via the call-to-action botton that you can lead to a form (google form etc), it is not handled in the platform.
--  This project uses firebase with "no-cost" plan from start. Just upgrade your plan if needed for production.
+Open-source React CMS for one or more event landing pages, using Firebase Hosting, Authentication, Realtime Database, Functions and Storage. Registration is handled by an external form linked from the event page.
 
-# You need to know this before starting:
+## Development
 
--  Typescript
--  React
--  How to set up a Firebase project
-
-# How to set up:
-
-1. A: Create a Firebase Project
-
-   -  Create your firebase project at firebase.com
-   -  Follow Firebase's own steps for deploying and setting up your project. Use `firebase init`. Install, when asked all these: `emulators`, `cloud functions`, `realtime database`, `storage` and `hosting`. Don't overwrite the `database.rules.json` nor `firebase.json` when asked during the installation (we set that up for you!).
-   -  Add the firebase config into the `.env` file you create in the root. See "Environment Configuration". You find your firebaseConfig in the firebase console --> firebase settings --> General
-   -  For production later, set up cleanup policy to remove backend images automatically to reduce costs
-
-1. B: Copy our database and storage rules from the root-folder `config`.
-
-1. ##
-
-📁 Environment Configuration
-A: Create a .env file in the root folder of your project and add your Firebase config like this:
-
-```ts
-VITE_FIREBASE_API_KEY=yourApikey;
-VITE_FIREBASE_AUTH_DOMAIN=yourAuthDomain;
-VITE_FIREBASE_DATABASE_URL=yourDbUrl
-VITE_FIREBASE_DATABASE_URL2=https://yourDB/firebasedatabase.app
-VITE_FIREBASE_PROJECT_ID = yourProjectID;
-VITE_FIREBASE_STORAGE_BUCKET = yourStorageBucket;
-VITE_FIREBASE_MESSAGING_SENDER_ID = yourMessageSenderID;
-VITE_FIREBASE_APP_ID = yourAppID;
-VITE_FIREBASE_MEASUREMENT_ID=yourMeasurementID
+Use Node.js 22 and npm 11 for Functions. Frontend CI also tests newer LTS lines (24 and 26); do not switch the deployed Functions runtime without explicit provider support and verification.
+```sh
+npm ci
+npm --prefix functions ci
+npm run build
+npm --prefix functions run build
 ```
 
-B: Create a .env file in the backend folder (functions) and add your Firebase config like this:
+For local development, use a disposable Firebase demo project and run the emulators with `npm run emulators -- --project demo-eventlandingpages`. Use the emulator UI at http://localhost:4000. Never import production users, credentials or content into a public test repository.
 
-```ts
-PROJECT_ID = yourProjectID;
-DATABASE_URL = yourDbUrl;
+## Configuration
+
+Copy the project's public Firebase web configuration into an untracked root `.env`:
+
+```dotenv
+VITE_FIREBASE_API_KEY=yourApiKey
+VITE_FIREBASE_AUTH_DOMAIN=yourAuthDomain
+VITE_FIREBASE_DATABASE_URL=yourDatabaseUrl
+VITE_FIREBASE_PROJECT_ID=yourProjectId
+VITE_FIREBASE_STORAGE_BUCKET=yourStorageBucket
+VITE_FIREBASE_MESSAGING_SENDER_ID=yourSenderId
+VITE_FIREBASE_APP_ID=yourAppId
 ```
 
-3. Change the storage.rules files to fit the name of your storage bucket link:
+For Functions, set PROJECT_ID, DATABASE_URL and STORAGE_BUCKET (the exact same bucket as VITE_FIREBASE_STORAGE_BUCKET) in a local untracked functions/.env or the approved deployment environment. For a disposable emulator, set PROJECT_ID and VITE_FIREBASE_PROJECT_ID to the same demo project and both bucket settings to its synthetic bucket name, e.g. demo-eventlandingpages.appspot.com. Do not commit service-account credentials. Production Vite builds use the configured project, never localhost emulators.
 
-```
-rules_version = '2';
-service firebase.storage {
-  match /b/YOUR_BUCKET_ID.appspot.com/o {
-    match /{allPaths=**} {
-        allow read;
-        allow write: if request.auth != null;
-    }
-  }
-}
-```
+## Provisioning and authorization
 
-# Emulate your code:
+A trusted project administrator must create the initial site mapping (using the Firebase console or Admin SDK) before loading the site:
 
--  Run `npm run emulators`
--  All users are admins currently, so just create a user with email and password in firebase emulator (standard set tolocalhost:4000, in the auth-section) and login with those credentials. Everytime you restart the firebase emulators you will need to recreate your user.
+- `websiteIds/<site-id>`: websiteHostName (exact hostname), websiteID (same site ID), created (ISO timestamp).
+- `admins/<site-id>/<auth-uid>`: id, email, active: true, role: superuser, and any relevant invitation metadata. Use an existing verified Firebase Auth user.
+- Event content belongs under `websites/<site-id>`. Public visitors can read content; only active tenant editors with a verified email claim can change it (both direct RTDB writes and the media/admin API require verification). Only trusted server code can modify roles/invitations and site mappings. Public traffic never auto-creates tenants.
 
-3. Deploy to firebase (not tested yet)
+For localhost, create a separate mapping with websiteHostName localhost. Unknown hostnames display an unavailable-site message. New invitations require verified email and expire after 24 hours. Each invitation grants a role at most once. If the first grant is interrupted before the role exists, or the role is later removed, the original invitation cannot recreate it. A trusted administrator must revoke the unusable invitation and issue a fresh one; do not manually reset its claim fields. A retry may acknowledge an already existing matching active role. Treat editors as trusted to publish HTML/CSS; never store secrets in public event records.
 
--run `npm run build`(react-scripts runs build)
--run `firebase deploy`
+## Public media policy
 
-# Todo codewise:
+All client Storage writes and listing are denied by the checked-in storage.rules. Only individual public event media under websites/<site-id>/<item-id>/<filename> are readable; never store private material there. The Functions media API validates a verified, non-revoked Firebase identity, reads the active tenant role from RTDB for every upload/delete, checks exact path segments, and accepts only JPEG, PNG, GIF, WebP, MP4 or WebM up to 5 MiB with matching signatures. These checks are not full file decoding or malware scanning. Uploads receive unique server-generated names. Deletion is scoped to the selected tenant and exact object path. Database updates and object writes/deletes are not transactional: an interrupted update can leave an orphaned object, to be reconciled before release. Do not enable broad client writes or generate alternate Storage rules at deploy time.
 
-1. DB Security rules (unmentioned details)
-2. Check how to, or inform here in readme about how to limit datause to limit costs after a DDOS-attack
-3. Cookie Banner if Google Analytics or other cookies are stored
-4. Admin editing of pitchcards, backend functionality not implemented yet (style implemented)
-5. Admin editing of map, footer, sub-pages, top video/img, speaker(s) and organizers/participants
-6. Implement different css styles for different websites (fonts and colors for different webbpages, now all fonts will be the same for all landingpages)
-7. Implement adminRoles in db and implement that in the code. Currently all users are admins for all landingpages in the codebase.
-8. Go from firebase `realtime database` to `firestore database`
+## Read-only media reconciliation
 
-## Available Scripts
+Run `node tools/media-audit.mjs /private/rtdb-export.json /private/storage-paths.json` locally against an authorized, complete RTDB root export and a JSON array of object names (not URLs) from the same project's configured bucket. Take both snapshots during a quiescent maintenance window. Keep inputs and output outside the repository; never upload them to public CI or share download tokens. The tool lists referenced canonical server-generated media, paths not found in that snapshot, and noncanonical/legacy paths it ignores. It performs no network requests and never deletes anything.
 
-In the project directory, you can run:
+`unreferencedInSnapshot` is a review list, not proof of orphanhood: external references, unusual encodings, concurrent edits, and incomplete snapshots can produce misleading results. Verify completeness, active references, object age and backup/rollback independently before any separately authorized cleanup. Legacy paths require separate manual review. Synthetic regression tests: `node --test test/media-audit.test.mjs`.
 
-### `npm run dev`
+## Read-only tenant and Auth reconciliation
 
-Runs the app in the development mode.\
-Open [http://localhost:3002](http://localhost:3002) to view it in your browser.
+Before release, run `node tools/tenant-audit.mjs /private/rtdb-export.json /private/auth-export.json` against complete, authorized exports of the same confirmed project taken during a quiescent window. The Auth JSON must contain a `users` array with Firebase export fields (`localId`, `email`, `emailVerified`, and `disabled` when present). Keep the Auth export strictly private: it may contain password hashes and other sensitive data. The report includes tenant/UID paths; never upload either input or the full report to public CI, Jira or Git. Only share sanitized counts and finding codes.
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+The offline audit flags malformed or duplicate hostname mappings, unmapped content/roles, invalid role records, missing/mismatched/disabled/unverified active accounts, missing eligible superusers and structurally invalid invitations. Exit 1 means blockers or invalid input; review findings even on exit 0. This is not proof of snapshot completeness, real identity ownership, authorization, or migration success; an operator must verify those separately. No data is written and no network requests are made. Do not auto-repair, delete, or reactivate accounts from the report. Synthetic tests: `node --test test/tenant-audit.test.mjs`.
 
-### `npm run build`
+## Release gate (not yet production-ready)
 
-Builds the app for production to the `build` folder.\
+The old automatic Firebase deployment is disabled; the release-gate workflow intentionally cannot deploy. Before re-enabling deployment, verify the end-to-end browser onboarding (including email verification and role updates), audit existing tenant roles, mappings, public media paths and legacy fixtures, reconcile orphaned objects, and agree a rollback-safe migration. Deploy the checked-in rules and Functions together with the compatible frontend; never deploy only the frontend with the old permissive rules. No production project is touched by the demo tests.
+
+The application builds to dist/. Configure Hosting and a deliberately selected Firebase project only after passing the release gate. Review Firebase pricing, quotas, budgets and billing requirements for Functions/Storage; a no-cost Hosting tier does not imply the entire platform is free.
+
+## Scripts
+
+- `npm run dev` — Vite dev server on http://localhost:3002
+- `npm run build` — typecheck and build the frontend to dist/
+- `npm --prefix functions run build` — compile Functions
+- `npm run emulators` — local Firebase emulators (after configuring the demo project)
+

@@ -12,7 +12,7 @@ import { applySiteSettings } from './utils/applySiteSettings';
 
 const App = (): JSX.Element => {
    const { siteSettings, loading } = useSiteSettings();
-   const { customPageMetaData } = useDbContent();
+   const { customPageMetaData, siteLookupFailed } = useDbContent();
 
    useEffect(() => {
       if (siteSettings) {
@@ -20,6 +20,7 @@ const App = (): JSX.Element => {
       }
    }, [siteSettings]);
 
+   if (siteLookupFailed) return <main><h1>Event site unavailable</h1><p>Check the address or contact the site administrator.</p></main>;
    if (loading) return <LoadingSpinner />;
 
    return (

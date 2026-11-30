@@ -1,4 +1,4 @@
-import { Box, Typography, useMediaQuery, useTheme } from '@mui/material';
+import { Box, Button, Typography, useMediaQuery, useTheme } from '@mui/material';
 import React, { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useDbContent } from '../contexts/DBContentContext';
@@ -55,10 +55,8 @@ const Admin: React.FC = () => {
    };
 
    const orderedSections = normalizeOrders(currentPageContent);
-   if (user && !role) {
-      signOutUser;
-   }
    if (!user) return <Login />;
+   if (!role) return <Box sx={{ p: 3 }}><Typography>Checking access. If you have no active site role, contact the site administrator.</Typography><Button onClick={signOutUser}>Sign out</Button></Box>;
    const customPageAdminEdits = customPageMetaData.find((page) => page.pageID === pageToEdit);
    return (
       <>

@@ -1,14 +1,14 @@
-import DeleteIcon from '@mui/icons-material/Delete';
+import { Delete as DeleteIcon } from '@mui/icons-material';
 import { Box, Grid, SvgIcon } from '@mui/material';
 import { ref as dbRef, set } from 'firebase/database';
-import { deleteObject, ref } from 'firebase/storage';
+import { deleteSiteMedia } from '../../utils/siteMedia';
 import { useEffect, useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import addNewSpeakerExample from '../../assets/addNewSpeakerExample.png';
 import { useDbContent } from '../../contexts/DBContentContext';
 import { DBOneParticipant, DBParticipantKey } from '../../interfaces/dbInterfaces';
 import { SectionProps, SectionTypes } from '../../interfaces/sectionInterfaces';
-import { db, storage } from '../../utils/firebase';
+import { db } from '../../utils/firebase';
 import { EditorOfImage } from '../smallComponents/FileUploads';
 import { EditText, SaveTextsButton, handleStateTextChange } from '../smallComponents/TextEdits';
 
@@ -125,16 +125,22 @@ export function ParticipantComponent(props: SectionProps): JSX.Element {
          setParticipants(parsed);
       }
    }, [data.content]);
-   const handleRemove = (id: string, imgStorageRef: string) => {
+   const handleRemove = async (id: string, imgStorageRef: string) => {
       const refAfterWebsiteID = pageID
          ? `customPages/${pageID}/content/${sectionID}/content/${id}`
          : `homepageContent/${sectionID}/content/${id}`;
       const participantCardsRef = dbRef(db, `websites/${websiteID}/${refAfterWebsiteID}`);
 
-      set(participantCardsRef, null);
-      if (imgStorageRef) {
-         const participantImgRefInStorage = ref(storage, imgStorageRef);
-         deleteObject(participantImgRefInStorage).catch(console.error);
+      try {
+         await set(participantCardsRef, null);
+      } catch {
+         alert('Could not remove the item. Please try again.');
+         return;
+      }
+      try {
+         await deleteSiteMedia(websiteID, id, imgStorageRef);
+      } catch {
+         alert('The item was removed, but media cleanup failed.');
       }
       setParticipants((prev) => prev.filter((p) => p.id !== id));
    };

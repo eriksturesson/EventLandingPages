@@ -1,15 +1,15 @@
-import DeleteIcon from '@mui/icons-material/Delete';
+import { Delete as DeleteIcon, Apartment as ApartmentIcon } from '@mui/icons-material';
 import { Box, CardMedia, Grid, SvgIcon } from '@mui/material';
 import { ref as dbRef, set } from 'firebase/database';
-import { deleteObject, ref } from 'firebase/storage';
+import { deleteSiteMedia } from '../../utils/siteMedia';
 import { useEffect, useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { useDbContent } from '../../contexts/DBContentContext';
 import { DBOrganizersKey, OrganizerObject } from '../../interfaces/dbInterfaces';
 import { SectionProps, SectionTypes } from '../../interfaces/sectionInterfaces';
-import { db, storage } from '../../utils/firebase';
+import { db } from '../../utils/firebase';
 import { EditorOfImage } from '../smallComponents/FileUploads';
-import ApartmentIcon from '@mui/icons-material/Apartment';
+
 import { CrossRemover } from '../smallComponents/CrossRemover';
 export function OneOrganizer({
    organizer,
@@ -67,16 +67,22 @@ export function OrganizersComponent(props: SectionProps): JSX.Element {
       }
    }, [content]);
 
-   const handleRemove = (id: string, imgStorageRef: string) => {
+   const handleRemove = async (id: string, imgStorageRef: string) => {
       const path = pageID
          ? `customPages/${pageID}/content/${sectionID}/content/${id}`
          : `homepageContent/${sectionID}/content/${id}`;
 
       const dbPath = dbRef(db, `websites/${websiteID}/${path}`);
-      set(dbPath, null);
-      if (imgStorageRef) {
-         const imgRef = ref(storage, imgStorageRef);
-         deleteObject(imgRef).catch(console.error);
+      try {
+         await set(dbPath, null);
+      } catch {
+         alert('Could not remove the item. Please try again.');
+         return;
+      }
+      try {
+         await deleteSiteMedia(websiteID, id, imgStorageRef);
+      } catch {
+         alert('The item was removed, but media cleanup failed.');
       }
       setOrganizers((prev) => prev.filter((o) => o.id !== id));
    };

@@ -1,7 +1,7 @@
 import React from 'react';
 import { DataGrid, GridColDef, GridRenderCellParams } from '@mui/x-data-grid';
 import { IconButton, Tooltip, Typography } from '@mui/material';
-import DeleteIcon from '@mui/icons-material/Delete';
+import { Delete as DeleteIcon } from '@mui/icons-material';
 import { InvitedAdmin } from '../interfaces/dbInterfaces';
 import { useDbContent } from '../contexts/DBContentContext';
 import { removeInvite } from '../helpers/removeInvite';

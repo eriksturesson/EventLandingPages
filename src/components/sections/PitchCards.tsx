@@ -1,13 +1,13 @@
 import { Box, Button, Card, CardContent, CardMedia, Grid, Typography } from '@mui/material';
 import { ref as dbRef, set } from 'firebase/database';
-import { deleteObject, ref } from 'firebase/storage';
+import { deleteSiteMedia } from '../../utils/siteMedia';
 import { useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 
 import { useDbContent } from '../../contexts/DBContentContext';
 import { DBHomePageContentPitchCards, DBPitchCardKey } from '../../interfaces/dbInterfaces';
 import { SectionProps, SectionTypes } from '../../interfaces/sectionInterfaces';
-import { db, storage } from '../../utils/firebase';
+import { db } from '../../utils/firebase';
 import { EditorOfImage } from '../smallComponents/FileUploads';
 import { EditText, SaveTextsButton } from '../smallComponents/TextEdits';
 
@@ -36,28 +36,20 @@ export function OnePitchCard(props: OnePitchCardProps): JSX.Element {
    };
 
    const removePitchCard = (id: string, img: string | undefined) => {
-      return () => {
-         //Remove from db
+      return async () => {
          const path = pageID
             ? `websites/${websiteID}/customPages/${pageID}/content/${sectionID}/content/${id}`
             : `websites/${websiteID}/homepageContent/${sectionID}/content/${id}`;
-         const pitchCardsRef = dbRef(db, path);
-         set(pitchCardsRef, null);
-         // Create a reference to the file to delete from Storage
-         if (img) {
-            const pitchCardImgRefInStorage = ref(storage, img);
-
-            // Delete the file
-
-            deleteObject(pitchCardImgRefInStorage)
-               .then(() => {
-                  // File deleted successfully
-                  console.log('File deleted successfully');
-               })
-               .catch((error) => {
-                  // Uh-oh, an error occurred!
-                  console.log('Error deleting file');
-               });
+         try {
+            await set(dbRef(db, path), null);
+         } catch {
+            alert('Could not remove the card. Please try again.');
+            return;
+         }
+         try {
+            await deleteSiteMedia(websiteID, id, img);
+         } catch {
+            alert('The card was removed, but media cleanup failed.');
          }
       };
    };

@@ -1,7 +1,7 @@
-import { onAuthStateChanged, signOut, User } from 'firebase/auth';
+import { onIdTokenChanged, signOut, User } from 'firebase/auth';
 import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
-import { auth } from '../utils/firebase';
-import { readAndWriteToFirebase } from '../utils/firebaseFunctions';
+import { onValue, ref } from 'firebase/database';
+import { auth, db } from '../utils/firebase';
 import { useDbContent } from './DBContentContext';
 export type UserRole = 'superuser' | 'admin' | 'content creator' | null;
 
@@ -29,37 +29,35 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       signOut(auth);
    };
    useEffect(() => {
-      console.log('websiteID in useEffect:', websiteID);
+      let unsubscribeRole: (() => void) | undefined;
+      let disposed = false;
+      setRole(null);
+      setLoggedIn(null);
+      setUser(null);
       if (!websiteID) return;
-      const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-         if (firebaseUser) {
-            setLoggedIn(true);
-            setUser(firebaseUser);
-            console.log('Firebase user:', firebaseUser);
-            console.log('Website ID:', websiteID);
-            try {
-               const data = await readAndWriteToFirebase({
-                  method: 'get',
-                  ref: `admins/${websiteID}/${firebaseUser.uid}/`,
-               });
-
-               if (data && data.role) {
-                  setRole(data.role);
-               } else {
-                  setRole(null);
-               }
-            } catch (error) {
-               console.error('Failed to fetch user role:', error);
-               setRole(null);
-            }
-         } else {
-            setLoggedIn(false);
-            setUser(null);
-            setRole(null);
-         }
+      const unsubscribeAuth = onIdTokenChanged(auth, (firebaseUser) => {
+         if (disposed) return;
+         unsubscribeRole?.();
+         unsubscribeRole = undefined;
+         setRole(null);
+         setUser(firebaseUser);
+         setLoggedIn(!!firebaseUser);
+         if (!firebaseUser) return;
+         const roleRef = ref(db, `admins/${websiteID}/${firebaseUser.uid}`);
+         unsubscribeRole = onValue(roleRef, (snapshot) => {
+            if (disposed || auth.currentUser?.uid !== firebaseUser.uid) return;
+            const data = snapshot.val();
+            setRole(data?.active === true && ['admin', 'superuser', 'content creator'].includes(data.role)
+               ? data.role as UserRole : null);
+         }, () => {
+            if (!disposed && auth.currentUser?.uid === firebaseUser.uid) setRole(null);
+         });
       });
-
-      return () => unsubscribe();
+      return () => {
+         disposed = true;
+         unsubscribeRole?.();
+         unsubscribeAuth();
+      };
    }, [websiteID]);
 
    return <AuthContext.Provider value={{ loggedIn, user, role, signOutUser }}>{children}</AuthContext.Provider>;

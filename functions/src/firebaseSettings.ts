@@ -5,26 +5,21 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
-const isDev = process.env.NODE_ENV !== 'production';
+const isDev = process.env.FUNCTIONS_EMULATOR === 'true';
 const projectId = process.env.PROJECT_ID;
 const databaseUrl = process.env.DATABASE_URL;
+const emulatorProject = process.env.GCLOUD_PROJECT || process.env.PROJECT_ID || 'demo-eventlandingpages';
 
-console.log('Relevant environment variables:', {
-   NODE_ENV: process.env.NODE_ENV,
-   PROJECT_ID: projectId,
-   DATABASE_URL: databaseUrl,
-   GOOGLE_APPLICATION_CREDENTIALS: process.env.GOOGLE_APPLICATION_CREDENTIALS ?? '[NOT SET]',
-});
 
 if (!isDev) {
    if (!projectId) throw new Error('Missing PROJECT_ID environment variable!');
    if (!databaseUrl) throw new Error('Missing DATABASE_URL environment variable!');
-   console.log('GOOGLE_APPLICATION_CREDENTIALS:', process.env.GOOGLE_APPLICATION_CREDENTIALS);
 }
 
 const firebaseConfig = isDev
-   ? { databaseURL: 'http://localhost:9000?ns=emulator' }
+   ? { projectId: emulatorProject, databaseURL: 'https://' + emulatorProject + '.firebaseio.com' }
    : {
+        projectId,
         credential: applicationDefault(),
         databaseURL: databaseUrl,
      };

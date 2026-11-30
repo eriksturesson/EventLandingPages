@@ -1,4 +1,4 @@
-import SaveIcon from '@mui/icons-material/Save';
+import { Save as SaveIcon } from '@mui/icons-material';
 import { Box, Button } from '@mui/material';
 import { ref, set } from 'firebase/database';
 import { useState } from 'react';

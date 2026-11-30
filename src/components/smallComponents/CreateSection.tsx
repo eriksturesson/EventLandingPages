@@ -1,4 +1,4 @@
-import AddCircleIcon from '@mui/icons-material/AddCircle';
+import { AddCircle as AddCircleIcon } from '@mui/icons-material';
 import { Box, Button, Divider, Grid, Modal, Typography } from '@mui/material';
 import { child, ref as dbRef, push, update } from 'firebase/database';
 import { useState } from 'react';
